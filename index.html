@@ -1,0 +1,340 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<title>Realizar Login</title>
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+
+<style>
+:root { --roxo: #7c3aed; }
+
+* {
+    margin: 0;
+    padding: 0;
+    box-sizing: border-box;
+    font-family: 'Inter', sans-serif;
+}
+
+body {
+    width: 100vw;
+    height: 100vh;
+    background: url("assets/background.png") no-repeat center center;
+    background-size: cover;
+    overflow: hidden;
+    color: #fff;
+}
+
+body::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background: rgba(0,0,0,0.25);
+    z-index: 0;
+}
+
+/* REMOVE ÍCONES NATIVOS */
+input::-ms-reveal,
+input::-ms-clear { display: none; }
+
+input[type="password"]::-webkit-credentials-auto-fill-button,
+input[type="password"]::-webkit-textfield-decoration-container {
+    display: none !important;
+}
+
+.container {
+    position: relative;
+    z-index: 1;
+    width: 100%;
+    height: 100%;
+    padding: 60px;
+    display: flex;
+}
+
+/* HEADER */
+.header {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    margin-top: 100px;
+}
+
+.header img { height: 72px; }
+
+.header span {
+    font-size: 30px;
+    color: rgba(255,255,255,0.4);
+}
+
+.header h1 {
+    font-size: 30px;
+    font-weight: 700;
+}
+
+/* LOGIN */
+.login {
+    margin-top: 120px;
+    max-width: 420px;
+}
+
+.login h2 {
+    font-size: 36px;
+    font-weight: 600;
+}
+
+.login p {
+    font-size: 14px;
+    color: rgba(255,255,255,0.7);
+    margin: 10px 0 30px;
+}
+
+.field {
+    position: relative;
+    margin-bottom: 18px;
+}
+
+.field input {
+    width: 100%;
+    height: 48px;
+    background: rgba(255,255,255,0.1);
+    border: 1px solid rgba(255,255,255,0.18);
+    border-radius: 8px;
+    padding: 0 44px;
+    color: #fff;
+}
+
+.field input[disabled] {
+    opacity: .6;
+}
+
+.field img.icon {
+    position: absolute;
+    left: 14px;
+    top: 50%;
+    transform: translateY(-50%);
+    width: 18px;
+}
+
+.field img.toggle {
+    position: absolute;
+    right: 14px;
+    top: 50%;
+    transform: translateY(-50%);
+    width: 20px;
+    cursor: pointer;
+}
+
+button {
+    width: 100%;
+    height: 48px;
+    margin-top: 14px;
+    background: var(--roxo);
+    border: none;
+    border-radius: 8px;
+    color: #fff;
+    cursor: pointer;
+}
+
+/* LOADING */
+#loading {
+    position: fixed;
+    bottom: 24px;
+    right: 24px;
+    background: rgba(0,0,0,0.5);
+    border-radius: 12px;
+    padding: 14px 18px;
+    display: flex;
+    gap: 12px;
+    opacity: 0;
+    pointer-events: none;
+    transition: .3s;
+}
+
+#loading.show { opacity: 1; }
+
+.spinner {
+    width: 20px;
+    height: 20px;
+    border: 3px solid rgba(255,255,255,0.3);
+    border-top: 3px solid #fff;
+    border-radius: 50%;
+    animation: spin 1s linear infinite;
+}
+
+@keyframes spin { to { transform: rotate(360deg); } }
+</style>
+</head>
+
+<body>
+
+<div class="container">
+<div>
+    <div class="header">
+        <img src="assets/logo.png">
+        <span>|</span>
+        <h1 id="tituloTopo">Realizar Login</h1>
+    </div>
+
+    <div class="login">
+        <h2 id="titulo">Insira suas credenciais</h2>
+        <p id="descricao">
+            Insira seu nome de usuário e senha associados à sua conta<br>
+            Sintonia Roleplay.
+        </p>
+
+        <!-- USUÁRIO -->
+        <div class="field">
+            <img class="icon" src="assets/usuario.png">
+            <input type="text" id="usuario" disabled>
+        </div>
+
+        <!-- EMAIL -->
+        <div class="field" id="emailField" style="display:none;">
+            <img class="icon" src="assets/email.png">
+            <input type="email" id="email" placeholder="Digite seu email...">
+        </div>
+
+        <!-- SENHA -->
+        <div class="field">
+            <img class="icon" src="assets/cadeado.png">
+            <input type="password" id="senha" placeholder="Digite sua senha...">
+            <img class="toggle" id="toggleSenha" src="assets/ocultar.png">
+        </div>
+
+        <button id="btnPrincipal">Conectar-se</button>
+        <button id="btnAlternar">Criar Conta</button>
+    </div>
+</div>
+</div>
+
+<div id="loading">
+    <div class="spinner"></div>
+    <span>Carregando os Dados</span>
+</div>
+
+<script>
+/* ===================================================
+   MOCK CEF (APENAS PARA NAVEGADOR)
+=================================================== */
+if (typeof Cef === "undefined") {
+    window.Cef = {
+        sendEvent: (n, d) => console.log("[CEF SEND]", n, d),
+        registerEventCallback: (n, cb) => {
+            console.log("[CEF REGISTER]", n);
+            if (n === "setNick") {
+                cb({ nick: "Teste_Nick" });
+            }
+        }
+    };
+}
+
+/* ================= SENHA ================= */
+const senha = document.getElementById("senha");
+const toggle = document.getElementById("toggleSenha");
+
+toggle.onclick = () => {
+    senha.type = senha.type === "password" ? "text" : "password";
+    toggle.src = senha.type === "password"
+        ? "assets/ocultar.png"
+        : "assets/mostrar.png";
+};
+
+/* ================= LOADING ================= */
+const loading = document.getElementById("loading");
+
+function mostrarLoading() {
+    loading.classList.add("show");
+}
+
+function esconderLoading() {
+    loading.classList.remove("show");
+}
+
+/* ================= CEF ================= */
+const usuario = document.getElementById("usuario");
+const email = document.getElementById("email");
+
+const btnPrincipal = document.getElementById("btnPrincipal");
+const btnAlternar = document.getElementById("btnAlternar");
+
+const emailField = document.getElementById("emailField");
+const titulo = document.getElementById("titulo");
+const descricao = document.getElementById("descricao");
+const tituloTopo = document.getElementById("tituloTopo");
+
+let modo = "login";
+let bloqueado = false;
+
+/* RECEBE NICK */
+Cef.registerEventCallback("setNick", data => {
+    usuario.value = data.nick;
+});
+
+/* ERROS */
+Cef.registerEventCallback("loginError", msg => {
+    alert(msg);
+    bloqueado = false;
+    esconderLoading();
+});
+
+Cef.registerEventCallback("registerError", msg => {
+    alert(msg);
+    bloqueado = false;
+    esconderLoading();
+});
+
+/* ================= BOTÃO PRINCIPAL ================= */
+btnPrincipal.onclick = () => {
+    if (bloqueado) return;
+
+    if (!senha.value) {
+        alert("Digite a senha.");
+        return;
+    }
+
+    if (modo === "register" && !email.value) {
+        alert("Digite o email.");
+        return;
+    }
+
+    bloqueado = true;
+    mostrarLoading();
+
+    setTimeout(() => {
+        if (modo === "register") {
+            Cef.sendEvent("register", senha.value + "|" + email.value);
+        } else {
+            Cef.sendEvent("login", senha.value);
+        }
+    }, 6000);
+};
+
+/* ================= TROCAR TELA ================= */
+btnAlternar.onclick = () => {
+    if (bloqueado) return;
+
+    if (modo === "login") {
+        modo = "register";
+        emailField.style.display = "block";
+        btnPrincipal.innerText = "Criar Conta";
+        btnAlternar.innerText = "Conectar-se";
+        titulo.innerText = "Crie sua conta";
+        tituloTopo.innerText = "Criar Conta";
+        descricao.innerHTML =
+            "Preencha os dados abaixo para criar sua conta<br>Sintonia Roleplay.";
+    } else {
+        modo = "login";
+        emailField.style.display = "none";
+        btnPrincipal.innerText = "Conectar-se";
+        btnAlternar.innerText = "Criar Conta";
+        titulo.innerText = "Insira suas credenciais";
+        tituloTopo.innerText = "Realizar Login";
+        descricao.innerHTML =
+            "Insira seu nome de usuário e senha associados à sua conta<br>Sintonia Roleplay.";
+    }
+};
+</script>
+
+</body>
+</html>
